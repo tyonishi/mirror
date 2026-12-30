@@ -1,0 +1,84 @@
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  analyze:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: csharp
+            mode: manual
+          # Zig のコンパイル追跡に依存せず、テスト用の C も収集する。
+          - language: c-cpp
+            mode: none
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: matrix.language == 'csharp'
+        with:
+          global-json-file: global.json
+      - name: Restore verified dependencies
+        if: matrix.language == 'csharp'
+        shell: pwsh
+        run: .\scripts\Restore-Dependencies.ps1
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.mode }}
+      - name: Build WinUI and regression projects
+        if: matrix.language == 'csharp'
+        env:
+          NUGET_PACKAGES: ${{ runner.temp }}/mirror-nuget
+        shell: pwsh
+        run: .\Build-Mirror.ps1 -RebuildNative -RunTests -HeadlessTests -OnlineRestore
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        id: analyze
+        with:
+          category: /language:${{ matrix.language }}
+          wait-for-processing: true
+      - name: Check source collection and summarize results
+        shell: pwsh
+        env:
+          DATABASES: ${{ steps.analyze.outputs.db-locations }}
+          RESULTS: ${{ steps.analyze.outputs.sarif-output }}
+          LANGUAGE: ${{ matrix.language }}
+        run: |
+          $databases = $env:DATABASES | ConvertFrom-Json -AsHashtable
+          $database = @($databases.Values)[0]
+          $archive = [IO.Compression.ZipFile]::OpenRead((Join-Path $database 'src.zip'))
+          try {
+            $sources = @($archive.Entries | ForEach-Object { $_.FullName.Replace('\', '/') })
+            $patterns = if ($env:LANGUAGE -eq 'csharp') { '*.cs' } else { '*.c', '*.cpp' }
+            $tracked = @(git ls-files -- $patterns)
+            if ($LASTEXITCODE -ne 0 -or !$tracked.Count) { throw 'No tracked sources found.' }
+            $missing = @($tracked | Where-Object { $sources -notcontains $_ -and !($sources -like "*/$_") })
+            Write-Host "Collected $($tracked.Count - $missing.Count)/$($tracked.Count) tracked source files"
+            if ($missing.Count) { throw 'Some tracked sources were not collected.' }
+          } finally {
+            $archive.Dispose()
+          }
+          # 公開ログには検出内容やコード断片を記録しない。
+          $files = @(Get-ChildItem -LiteralPath $env:RESULTS -Filter '*.sarif')
+          if (!$files.Count) { throw 'No SARIF file found.' }
+          foreach ($file in $files) {
+            $report = Get-Content -LiteralPath $file.FullName -Raw | ConvertFrom-Json -AsHashtable
+            foreach ($scan in $report.runs) {
+              Write-Host "SARIF results: $($scan.results.Count)"
+            }
+          }
