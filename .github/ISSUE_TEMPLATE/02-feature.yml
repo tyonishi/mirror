@@ -1,0 +1,31 @@
+name: 改善提案 / Feature request
+description: 使い方や機能の改善を提案する / Suggest an improvement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **ここは公開の場です。** 脆弱性の疑いは [非公開で報告](https://github.com/tyonishi/mirror/security/advisories) してください。
+        保護コンテンツの回避は対象外です。
+        **Issues are public.** Report suspected vulnerabilities privately using the link above.
+        Bypassing content protection is out of scope.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 公開前の確認 / Privacy check
+      options:
+        - label: "個人情報、メール、端末名、IP、鍵、ログ、通信記録、実機の画像・映像・音声を含めません。 / No personal data, identifiers, secrets, logs, captures or device media."
+          required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 困っていること / Problem
+      description: どんな操作で何に困っていますか？ / Describe your use case.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 提案と確認方法 / Proposal and acceptance criteria
+      description: どんな動作なら解決したと判断できますか？ / What observable change would solve the problem?
+    validations:
+      required: true

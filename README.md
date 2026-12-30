@@ -4,6 +4,8 @@ A Windows desktop receiver for non-protected iPhone screen mirroring, built with
 
 [日本語 README](README.ja.md) · [Building](docs/BUILDING.md) · [Architecture](docs/ARCHITECTURE.md) · [License](LICENSE)
 
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
 ## Features
 
 - Local-network receiver with explicit PC-side confirmation for every verified connection
