@@ -117,7 +117,9 @@ def main():
         else:
             for rev in git("rev-list", "HEAD").decode("ascii").splitlines():
                 author, committer, message = git("show", "-s", "--format=%ae%x00%ce%x00%B", rev).split(b"\0", 2)
-                if not all(map(check_email, (author, committer))):
+                # GitHub の Web マージ用アドレスは履歴のコミッター欄だけで許可する。
+                github_committer = committer == b"noreply" + b"@github.com"
+                if not check_email(author) or not (github_committer or check_email(committer)):
                     report(rev[:12], "review-email")
                 for category in inspect(message.decode("utf-8")):
                     report(rev[:12], category)

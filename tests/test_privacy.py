@@ -59,6 +59,35 @@ class PrivacyTest(unittest.TestCase):
         for rule in ("user-path", "LAN-address", "device-address", "token", "private-key", "credential"):
             self.assertIn(rule, result)
 
+    def test_github_merge_committer(self):
+        self.env["GIT_COMMITTER_EMAIL"] = "noreply" + "@github.com"
+        self.git("commit", "--allow-empty", "-qm", "Synthetic merge")
+        self.check("--history")
+        # GitHub の履歴用アドレスを手元のコミット設定には使わせない。
+        self.assertIn("review-email", self.check("--identity", blocked=True))
+
+    def test_github_merge_private_author(self):
+        self.env["GIT_AUTHOR_EMAIL"] = "PRIVATE_SAMPLE" + "@example.invalid"
+        self.env["GIT_COMMITTER_EMAIL"] = "noreply" + "@github.com"
+        self.git("commit", "--allow-empty", "-qm", "Synthetic merge")
+        self.assertIn("review-email", self.check("--history", blocked=True))
+
+    def test_github_merge_address_outside_committer(self):
+        address = "noreply" + "@github.com"
+        self.env["GIT_AUTHOR_EMAIL"] = address
+        self.git("commit", "--allow-empty", "-qm", address)
+        result = self.check("--history", blocked=True)
+        self.assertIn("[review-email]", result)
+        self.assertIn("[email]", result)
+        self.assertNotIn(address, result)
+
+    def test_github_merge_lookalikes(self):
+        for address in ("PRIVATE_SAMPLE" + "@github.com", "PRIVATE_SAMPLE" + "noreply" + "@github.com",
+                        "noreply" + "@github.com.example.invalid"):
+            self.env["GIT_COMMITTER_EMAIL"] = address
+            self.git("commit", "--allow-empty", "-qm", "Synthetic lookalike")
+        self.assertEqual(self.check("--history", blocked=True).count("review-email"), 3)
+
     def test_history(self):
         self.env["GIT_AUTHOR_EMAIL"] = "PRIVATE_SAMPLE" + "@example.invalid"
         self.assertIn("review-email", self.check("--identity", blocked=True))
