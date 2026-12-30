@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <Version>0.1.0</Version>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <WindowsSdkPackageVersion>10.0.19041.57</WindowsSdkPackageVersion>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PlatformTarget>x64</PlatformTarget>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <UseWinUI>true</UseWinUI>
+    <DefaultLanguage>ja-JP</DefaultLanguage>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.4.0" />
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+    <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.298" PrivateAssets="all" />
+    <InternalsVisibleTo Include="Mirror.Tests" />
+    <None Include="../../LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../THIRD_PARTY_NOTICES.md" Link="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../licenses/*.txt;../../licenses/*.md" Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Mirror.SessionCompat/THIRD_PARTY_NOTICES.md" Link="licenses/AirBridge-THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../artifacts/session-compat/Mirror.SessionCompat.dll" Link="Mirror.SessionCompat.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../artifacts/native/Mirror.Native.dll" Link="Mirror.Native.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../artifacts/audio-codec/runtime/Mirror.AudioNative.dll" Link="Mirror.AudioNative.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../artifacts/audio-codec/runtime/avcodec-62.dll" Link="avcodec-62.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../artifacts/audio-codec/runtime/avutil-60.dll" Link="avutil-60.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../artifacts/audio-codec/runtime/swresample-6.dll" Link="swresample-6.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

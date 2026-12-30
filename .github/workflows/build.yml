@@ -1,0 +1,40 @@
+name: Source build and regression
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Check source privacy
+        shell: pwsh
+        run: |
+          python -I scripts/check_privacy.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -I tests/test_privacy.py
+      - name: Install pinned .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Test dependency cache validation
+        shell: pwsh
+        run: .\tests\Test-Dependencies.ps1
+      - name: Restore verified toolchain and codec
+        shell: pwsh
+        run: .\scripts\Restore-Dependencies.ps1
+      - name: Build and headless regression
+        env:
+          NUGET_PACKAGES: ${{ runner.temp }}/mirror-nuget
+        shell: pwsh
+        run: .\Build-Mirror.ps1 -RebuildNative -RunTests -HeadlessTests -OnlineRestore

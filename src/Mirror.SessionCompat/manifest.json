@@ -1,0 +1,57 @@
+[
+  {
+    "path": "LICENSE",
+    "sha": "09f984dbcff9d11a9d5c7827ec7d6272fc55d762",
+    "size": 34941
+  },
+  {
+    "path": "THIRD_PARTY_NOTICES.md",
+    "sha": "8fea0be1f04aa87925da40f3bbe7287ed90aa268",
+    "size": 4931
+  },
+  {
+    "path": "vendor/fp_tables.c",
+    "sha": "2d3ddeeea3052409e88009b4b58019ca9f079cf7",
+    "size": 3064
+  },
+  {
+    "path": "vendor/playfair/LICENSE.md",
+    "sha": "09f984dbcff9d11a9d5c7827ec7d6272fc55d762",
+    "size": 34941
+  },
+  {
+    "path": "vendor/playfair/hand_garble.c",
+    "sha": "8e8361b42b177e892f0efe3cb993e34c5cbea0c2",
+    "size": 20325
+  },
+  {
+    "path": "vendor/playfair/modified_md5.c",
+    "sha": "3758a33e018fe3eced10c0d5bf144e9cc27e2276",
+    "size": 3459
+  },
+  {
+    "path": "vendor/playfair/omg_hax.c",
+    "sha": "96f79a9f25cc41a8c82f77d6a45f878746a7528a",
+    "size": 21648
+  },
+  {
+    "path": "vendor/playfair/omg_hax.h",
+    "sha": "d6f19d316666944decc87b57fc5432ab8213f221",
+    "size": 483271
+  },
+  {
+    "path": "vendor/playfair/playfair.c",
+    "sha": "782c17e0b5711e20c12f8c64947749664fa1592b",
+    "size": 1025
+  },
+  {
+    "path": "vendor/playfair/playfair.h",
+    "sha": "5909a99afa8dca8a0e3878126fe046c60688d52f",
+    "size": 145
+  },
+  {
+    "path": "vendor/playfair/sap_hash.c",
+    "sha": "9e7ae851de3c9cca4160293c0e8f378727c0aa42",
+    "size": 3357
+  }
+]

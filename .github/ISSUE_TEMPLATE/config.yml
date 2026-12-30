@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "脆弱性の報告 / Report a security vulnerability"
+    url: https://github.com/tyonishi/mirror/security/policy
+    about: "詳細やログを Issue に書かず、非公開での連絡手順を確認してください。"

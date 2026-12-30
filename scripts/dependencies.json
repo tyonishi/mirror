@@ -1,0 +1,16 @@
+{
+  "zig": {
+    "version": "0.17.1",
+    "url": "https://ziglang.org/download/0.17.1/zig-x86_64-windows-0.17.1.zip",
+    "sha256": "b03f477a1943673e02aca0f570e8030dffd536ce1f45cbc4d3326ec31159562e",
+    "archive": "artifacts/toolchain/zig-x86_64-windows-0.17.1.zip",
+    "directory": "artifacts/toolchain/zig-x86_64-windows-0.17.1"
+  },
+  "ffmpeg": {
+    "version": "n8.1.4-54-gc9f829d653",
+    "url": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-29-12-42/ffmpeg-n8.1.4-54-gc9f829d653-win64-lgpl-shared-8.1.zip",
+    "sha256": "e7d9a01de4099930fe6f4b9675f75d3ef8050b0e88ad44070afc7dc2f1eabc71",
+    "archive": "artifacts/audio-codec/ffmpeg-n8.1.4-54-gc9f829d653-win64-lgpl-shared-8.1.zip",
+    "directory": "artifacts/audio-codec/ffmpeg-n8.1.4-54-gc9f829d653-win64-lgpl-shared-8.1"
+  }
+}

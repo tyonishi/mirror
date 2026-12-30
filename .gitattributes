@@ -1,0 +1,15 @@
+* text=auto
+*.cs text eol=lf
+*.xaml text eol=lf
+*.csproj text eol=lf
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.md text eol=lf
+*.json text eol=lf
+*.png binary
+# Preserve the exact audited upstream source bytes and notices.
+src/Mirror.SessionCompat/vendor/** -text
+src/Mirror.SessionCompat/LICENSE -text
+src/Mirror.SessionCompat/THIRD_PARTY_NOTICES.md -text
+.githooks/* text eol=lf
+*.py text eol=lf
