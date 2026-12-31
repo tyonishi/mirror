@@ -15,7 +15,7 @@ internal static class ReceiverLimitsSelfTest
         using var receiver = new PairingProbe();
         int callbacks = 0;
         var server = DirectDiscovery.Accept(listener, IPAddress.IsLoopback, token, receiver, null,
-            _ => throw new InvalidDataException(), (_, _) => throw new InvalidDataException(),
+            _ => throw new InvalidDataException(), (_, _, _) => throw new InvalidDataException(),
             () => Interlocked.Increment(ref callbacks), _ => Interlocked.Increment(ref callbacks), null);
         try
         {

@@ -23,14 +23,15 @@ internal static class ApprovalSelfTest
         using var receiver=new PairingProbe();
         using var listener=new TcpListener(IPAddress.Loopback,0);
         listener.Start(1);
+        string? expectedId = null;
         int confirmations=0;
         int disconnected = 0;
         var prompt = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var dismissed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var serving = DirectDiscovery.Accept(listener, IPAddress.IsLoopback, timeout.Token, receiver, null,
-            _ => throw new InvalidDataException(), (address, token) =>
+            _ => throw new InvalidDataException(), (address, fingerprint, token) =>
             {
-                if (!IPAddress.IsLoopback(address)) throw new InvalidDataException("Unexpected test peer.");
+                if (fingerprint != expectedId || !IPAddress.IsLoopback(address)) throw new InvalidDataException("Unexpected test peer.");
                 Interlocked.Increment(ref confirmations);
                 if (disconnectDuringApproval)
                 {
@@ -82,6 +83,7 @@ internal static class ApprovalSelfTest
             var random=new SecureRandom();
             var signing=new Ed25519PrivateKeyParameters(random);
             var publicKey=signing.GeneratePublicKey().GetEncoded();
+            expectedId = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(publicKey));
             var ephemeral=new X25519PrivateKeyParameters(random);
             var e=ephemeral.GeneratePublicKey().GetEncoded();
             var p1=await Send(stream,"/pair-setup",publicKey,1,timeout.Token);

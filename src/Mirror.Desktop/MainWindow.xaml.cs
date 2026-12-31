@@ -15,6 +15,7 @@ namespace Mirror.Desktop;
 /// <summary>待機画面と映像表示を切り替えるウィンドウです。実機映像がない場合は明示的な試験表示のみを扱います。</summary>
 public sealed partial class MainWindow : Window
 {
+    private readonly TrayIcon _tray;
     private bool _preview;
     private bool _landscape;
     private string _receiver = $"Mirror - {Environment.MachineName}";
@@ -38,6 +39,16 @@ public sealed partial class MainWindow : Window
         _appWindow.TitleBar.ButtonBackgroundColor = Colors.Transparent;
         _appWindow.TitleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
         Root.SizeChanged += (_, _) => UpdateCaptionSpace();
+        var hwnd = WindowNative.GetWindowHandle(this);
+        var icons = new WindowIcons(hwnd);
+        TitleIcon.Source = WindowIcons.TitleImage();
+        _tray = new TrayIcon(hwnd,
+            action => DispatcherQueue.TryEnqueue(() => action()), ExitFromTray, icon: icons.Small);
+        Closed += (_, _) =>
+        {
+            _tray.Dispose();
+            icons.Dispose();
+        };
         _appWindow.Closing += OnWindowClosing;
         Root.Loaded += (_, _) => { UpdateCaptionSpace(); UpdateCaptionColors(); };
         Root.ActualThemeChanged += (_, _) => UpdateCaptionColors();
@@ -64,7 +75,11 @@ public sealed partial class MainWindow : Window
         LoadSettings();
         UpdateReceiverLabel();
         SetPreview(preview);
-        if(!preview)SetWaitingStatus(false,false);
+        if (!preview)
+        {
+            SetWaitingStatus(false, false);
+            Root.Loaded += StartOnLoad;
+        }
     }
 
     /// <summary>標準ウィンドウボタンの表示領域を予約します。</summary>
@@ -90,7 +105,6 @@ public sealed partial class MainWindow : Window
     private void UpdateReceiverLabel()
     {
         ReceiverName.Text = $"受信名: {_receiver}";
-        StepTwo.Text = $"画面ミラーリングから\n{_receiver} を選択";
     }
 
     /// <summary>実受信と混同しないように、プレビュー状態を明記して画面を切り替えます。</summary>
@@ -164,6 +178,21 @@ public sealed partial class MainWindow : Window
         DispatcherQueue.TryEnqueue(ReturnToWaiting);
     }
 
+    internal void ShowExisting()
+    {
+        if (_closingReceiver) return;
+        _tray.Restore();
+        Activate();
+    }
+
+    private void ExitFromTray()
+    {
+        if (_closingReceiver) return;
+        _closingReceiver = true;
+        _liveStop?.Cancel();
+        _ = CloseAfterReceiverAsync();
+    }
+
     private async Task CloseAfterReceiverAsync()
     {
         if(_receiverTask is not null)await _receiverTask;
@@ -210,20 +239,41 @@ public sealed partial class MainWindow : Window
         var name = new TextBox { Header = "受信名", Text = _receiver, MaxLength = 50, IsEnabled = _liveStop is null };
         var theme = new ComboBox { Header = "テーマ", ItemsSource = new[] { "システム", "ライト", "ダーク" },
             SelectedIndex = Root.RequestedTheme == ElementTheme.Light ? 1 : Root.RequestedTheme == ElementTheme.Dark ? 2 : 0, HorizontalAlignment = HorizontalAlignment.Stretch };
-        var panel = new StackPanel { Spacing = 14 };
+        var panel = new StackPanel { Spacing = 8 };
         panel.Children.Add(name);
         panel.Children.Add(theme);
-        panel.Children.Add(new TextBlock { Text = _liveStop is null ? "受信エンジン：停止中" : "受信エンジン：動作中（受信名の変更は停止後）", TextWrapping = TextWrapping.Wrap });
+        if (_liveStop is not null) name.Header = "受信名（受信停止後に変更できます）";
         var previewButton = new Button { Content = "映像表示のプレビュー", IsEnabled = _liveStop is null, HorizontalAlignment = HorizontalAlignment.Stretch };
-        var dialog = new ContentDialog { XamlRoot = Root.XamlRoot, RequestedTheme = Root.ActualTheme, Title = "設定", Content = panel,
+        var dialog = new ContentDialog { XamlRoot = Root.XamlRoot, RequestedTheme = Root.ActualTheme, Title = "設定", Content = SettingsContent(panel),
             PrimaryButtonText = "適用", CloseButtonText = "閉じる", DefaultButton = ContentDialogButton.Primary };
         previewButton.Click += (_, _) => { dialog.Hide(); SetPreview(true); };
+
+        bool connectionsRequested = false;
+        var connections = new Button { Content = "接続設定", HorizontalAlignment = HorizontalAlignment.Stretch };
+        connections.Click += (_, _) => { connectionsRequested = true; dialog.Hide(); };
+        bool devicesRequested = false;
+        var devices = new Button { Content = "信頼済み端末の管理", HorizontalAlignment = HorizontalAlignment.Stretch };
+        devices.Click += (_, _) => { devicesRequested = true; dialog.Hide(); };
+        var links = new Grid { ColumnSpacing = 8 };
+        links.ColumnDefinitions.Add(new ColumnDefinition());
+        links.ColumnDefinitions.Add(new ColumnDefinition());
+        Grid.SetColumn(devices, 1);
+        links.Children.Add(connections);
+        links.Children.Add(devices);
+        panel.Children.Add(links);
+        bool startupRequested = false;
+        var startup = new Button { Content = "起動・タスクトレイ", HorizontalAlignment = HorizontalAlignment.Stretch };
+        startup.Click += (_, _) => { startupRequested = true; dialog.Hide(); };
+        panel.Children.Add(startup);
         panel.Children.Add(previewButton);
         bool aboutRequested=false;
         var aboutButton=new Button{Content="バージョン情報／ライセンス",HorizontalAlignment=HorizontalAlignment.Stretch};
         aboutButton.Click+=(_,_)=>{aboutRequested=true;dialog.Hide();};
         panel.Children.Add(aboutButton);
         var result = await dialog.ShowAsync();
+        if (startupRequested) { await ShowStartupAsync(); return; }
+        if (devicesRequested) { await ShowDevicesAsync(); return; }
+        if (connectionsRequested) { await ShowConnectionsAsync(); return; }
         if(aboutRequested){await ShowAboutAsync();return;}
         if (result != ContentDialogResult.Primary) return;
         if (_liveStop is null && !string.IsNullOrWhiteSpace(name.Text)) { try { _receiver = Mirror.Probe.DirectDiscovery.NormalizeName(name.Text); UpdateReceiverLabel(); } catch(ArgumentException) { FooterText.Text="受信名が長すぎます"; return; } }

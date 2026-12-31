@@ -30,7 +30,7 @@ internal static class Program
                 Console.WriteLine(Convert.ToBase64String(fixture));
                 return 0;
             }
-            if (args.SequenceEqual(new[] { "--self-test" })) { await SelfTest(); Mirror.Probe.DirectDiscovery.SelfTest(); Mirror.Probe.LanInterface.SelfTest(); await PairingSelfTest.Run(); await ApprovalSelfTest.Run(); return 0; }
+            if (args.SequenceEqual(new[] { "--self-test" })) { DisplayTextSelfTest.Run(); ConnectionSelfTest.Run(); await SelfTest(); Mirror.Probe.DirectDiscovery.SelfTest(); Mirror.Probe.LanInterface.SelfTest(); await PairingSelfTest.Run(); await ApprovalSelfTest.Run(); return 0; }
             if (args.Length==2 && args[0]=="--audio-self-test") { AudioSelfTest.Run(args[1]); return 0; }
             if (args.SequenceEqual(new[]{"--screenshot-self-test"})) { await ScreenshotSelfTest.Run(); return 0; }
             if (args.SequenceEqual(new[]{"--decoder-self-test"})) { Mirror.VideoDecoder.DecoderSelfTest.Run();return 0; }
@@ -38,6 +38,7 @@ internal static class Program
             {
                 Mirror.Probe.SessionCompatibility.SelfTest(args[1]);
                 Mirror.Probe.PlistReader.SelfTest();
+                AesCtrSelfTest.Run();
                 Mirror.Probe.AvcSamples.SelfTest();
                 Mirror.Probe.VideoClock.SelfTest();
                 await VideoFrameQueueSelfTest.Run();

@@ -8,7 +8,7 @@ A Windows desktop receiver for non-protected iPhone screen mirroring, built with
 
 ## Features
 
-- Local-network receiver with explicit PC-side confirmation for every verified connection
+- Local-network receiver with manual start and optional same-LAN approval of trusted senders
 - Direct H.264 decoding using Windows Media Foundation, landscape/portrait and fullscreen
 - AAC-ELD/LC audio playback with app-local mute
 - Manual PNG screenshots of the mirrored video, without app chrome
@@ -16,7 +16,7 @@ A Windows desktop receiver for non-protected iPhone screen mirroring, built with
 
 ## Build and run
 
-On Windows x64 with PowerShell 7 and the .NET SDK version specified by `global.json`:
+On Windows x64 with PowerShell 7, Python 3.10+ and the .NET SDK version specified by `global.json`:
 
 ```powershell
 .\scripts\Restore-Dependencies.ps1
@@ -24,7 +24,7 @@ On Windows x64 with PowerShell 7 and the .NET SDK version specified by `global.j
 .\Start-Mirror.cmd
 ```
 
-Choose **Start receiver** (受信開始), select a trusted private IPv4 network, select Mirror from your phone's Screen Mirroring menu, then approve the connection in Mirror. The app does not alter firewall settings or network profiles. Disconnect ends the current session; stop the receiver to stop discovery and listening.
+Choose **Start receiver** (受信開始), confirm the trusted LAN (private IPv4 address, any Windows network category) if prompted, select Mirror from your phone's Screen Mirroring menu, then approve the connection in Mirror. Optional startup listening defaults to off and requires a unique match for the last LAN. Use --no-auto-start to skip it for one launch. Wi-Fi and wired adapters appear first. Optional device labels are local to this PC. Opt in during approval to remember a verified signing identity on that LAN. Revoke individual or all registrations under Settings → 信頼済み端末の管理. The 起動・タスクトレイ dialog offers optional login startup and tray behavior. Disable login startup before moving the executable. Launching again restores the existing window. The app does not alter firewall settings or network profiles. Disconnect ends the current session; stop the receiver to stop discovery and listening.
 
 This is an early development version, not an Apple product. The UI currently uses Japanese labels. Video/audio and manual PNG capture have been tested on one physical iPhone; multiple physical devices, strict A/V sync, audio mode switches, multi-hour stability and the latest SDK build need further acceptance testing. Protected content playback, remote device control, audio recording and Internet exposure are outside scope.
 

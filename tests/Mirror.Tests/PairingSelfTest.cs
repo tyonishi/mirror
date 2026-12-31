@@ -15,6 +15,9 @@ internal static class PairingSelfTest
         var pk=Convert.FromHexString(server.PublicKey);
         var token=CancellationToken.None;
 
+        var policy = new ConnectionPolicy();
+        string scope = new('F', 64);
+
         async Task Verify(Ed25519PrivateKeyParameters client,bool setup,bool approve)
         {
             await server.Exchange("reset",[],token);
@@ -34,6 +37,14 @@ internal static class PairingSelfTest
             byte[] ours=PairingProbe.Sign(client,[..e,..se]);ctr.Transform(ours);
             var result=await server.Exchange("verify",[0,0,0,0,..ours],token);
             if(result is null || result.Length!=0)throw new InvalidDataException("Client signature rejected");
+            if (policy.Devices.Length == 0)
+            {
+                policy = policy.Register(scope, server.VerifiedFingerprint);
+            }
+            else if (policy.Approves(scope, server.VerifiedFingerprint) != (client == keyA))
+            {
+                throw new InvalidDataException("Reconnect approval identity mismatch.");
+            }
             if(approve)server.RememberApproved();
             var derived=await server.Exchange("derive-media",new byte[16],token);
             if(approve ? derived?.Length!=16 : derived is not null)
@@ -58,6 +69,12 @@ internal static class PairingSelfTest
         await server.Exchange("verify",[1,0,0,0,..e2,..clientA],token);
         if(await server.Exchange("verify",new byte[68],token) is not null)
             throw new InvalidDataException("Invalid signature accepted");
+        try
+        {
+            _ = server.VerifiedFingerprint;
+            throw new InvalidDataException("Invalid signature exposed a trusted identity.");
+        }
+        catch (InvalidOperationException) { }
         Console.WriteLine("PASS: managed pairing, signature rejection, two approved identities, unapproved reconnect rejection");
     }
 }
