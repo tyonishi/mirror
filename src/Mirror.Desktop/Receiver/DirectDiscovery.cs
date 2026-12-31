@@ -29,7 +29,7 @@ internal static class DirectDiscovery
         return string.Join(":",bytes.Select(x=>x.ToString("X2")));
     }
 
-    public static async Task Run(LanInterface network, string receiverName, PairingProbe pairing, string compatPath, Action<LiveVideoSample> onFrame, CancellationToken external, Func<IPAddress,CancellationToken,Task<bool>> approval, Action? onDisconnected = null, Action<CancellationTokenSource?>? onSessionChanged = null, AudioPlaybackOptions? audio = null, Action? onReady = null)
+    public static async Task Run(LanInterface network, string receiverName, PairingProbe pairing, string compatPath, Action<LiveVideoSample> onFrame, CancellationToken external, Func<IPAddress, string, CancellationToken, Task<bool>> approval, Action? onDisconnected = null, Action<CancellationTokenSource?>? onSessionChanged = null, AudioPlaybackOptions? audio = null, Action? onReady = null)
     {
         var local=network.Address;
         if(!LanInterface.IsPrivate(local) || network.PrefixLength is <8 or >30)throw new ArgumentException("Invalid LAN interface.");
@@ -81,7 +81,7 @@ internal static class DirectDiscovery
 
     internal static async Task Accept(TcpListener listener, Func<IPAddress, bool> allows, CancellationToken token,
         PairingProbe pairing, string? compatPath, Action<LiveVideoSample> onFrame,
-        Func<IPAddress, CancellationToken, Task<bool>> approval, Action? onDisconnected,
+        Func<IPAddress, string, CancellationToken, Task<bool>> approval, Action? onDisconnected,
         Action<CancellationTokenSource?>? onSessionChanged, AudioPlaybackOptions? audio)
     {
         var clients = new List<(IPAddress Address, Task Work)>();
@@ -125,7 +125,7 @@ internal static class DirectDiscovery
                         if (!exclusive.Wait(0, cancellation)) return false;
                         ownsSession = true;
                         onSessionChanged?.Invoke(session);
-                        var decision = approval(address, cancellation);
+                        var decision = approval(address, peer.VerifiedFingerprint, cancellation);
                         while (!decision.IsCompleted)
                         {
                             // 確認中は制御ストリームを読まない。未読データを消費せず切断を検出する。

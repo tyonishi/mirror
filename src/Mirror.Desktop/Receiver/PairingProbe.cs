@@ -15,7 +15,7 @@ internal sealed class PairingProbe : IDisposable
     private readonly List<byte[]> _approvedPeers;
     private readonly bool _ownsHistory;
     private byte[]? _peer, _clientExchange, _serverExchange, _shared;
-    private Ctr? _ctr;
+    private AesCtr? _ctr;
     private bool _verified, _authorized;
 
     internal PairingProbe()
@@ -35,6 +35,10 @@ internal sealed class PairingProbe : IDisposable
     }
 
     public string PublicKey { get; }
+
+    internal string VerifiedFingerprint => _verified && _peer is not null
+        ? Convert.ToHexString(SHA256.HashData(_peer))
+        : throw new InvalidOperationException("Peer identity is not verified.");
 
     internal void Reset()
     {
@@ -148,39 +152,12 @@ internal sealed class PairingProbe : IDisposable
         finally{CryptographicOperations.ZeroMemory(input);CryptographicOperations.ZeroMemory(hash);}
     }
 
-    internal static Ctr CreateCtr(byte[] shared)
+    internal static AesCtr CreateCtr(byte[] shared)
     {
         var key=Digest16(Encoding.ASCII.GetBytes("Pair-Verify-AES-Key"),shared);
         var iv=Digest16(Encoding.ASCII.GetBytes("Pair-Verify-AES-IV"),shared);
-        try{return new Ctr(key,iv);}
+        try{return new AesCtr(key,iv);}
         finally{CryptographicOperations.ZeroMemory(key);CryptographicOperations.ZeroMemory(iv);}
-    }
-
-    internal sealed class Ctr : IDisposable
-    {
-        private readonly Aes _aes=Aes.Create();
-        private readonly ICryptoTransform _transform;
-        private readonly byte[] _counter,_block=new byte[16];
-        private int _offset=16;
-        internal Ctr(byte[] key,byte[] iv)
-        {
-            _aes.Key=key;_aes.Mode=CipherMode.ECB;_aes.Padding=PaddingMode.None;
-            _counter=iv.ToArray();_transform=_aes.CreateEncryptor();
-        }
-        internal void Transform(Span<byte> bytes)
-        {
-            for(int i=0;i<bytes.Length;i++)
-            {
-                if(_offset==16)
-                {
-                    _transform.TransformBlock(_counter,0,16,_block,0);
-                    for(int c=15;c>=0;c--)if(++_counter[c]!=0)break;
-                    _offset=0;
-                }
-                bytes[i]^=_block[_offset++];
-            }
-        }
-        public void Dispose(){_transform.Dispose();_aes.Dispose();CryptographicOperations.ZeroMemory(_counter);CryptographicOperations.ZeroMemory(_block);}
     }
 
     public void Dispose()

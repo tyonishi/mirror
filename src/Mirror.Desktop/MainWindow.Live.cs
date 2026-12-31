@@ -21,6 +21,15 @@ public sealed partial class MainWindow
     private WriteableBitmap? _bitmap;
     private DecodedFrame? _displayedFrame;
     private bool _liveViewing;
+    private (string Scope, string Fingerprint)? _peerIdentity;
+
+    private void UpdatePeerTitle(ConnectionPolicy policy)
+    {
+        if (!_liveViewing) return;
+        TitleStatusText.Text = _peerIdentity is { } peer
+            ? policy.PeerTitle(peer.Scope, peer.Fingerprint) : "接続中";
+    }
+
     private int _offered,_submitted,_decoded,_displayed,_dropped,_displaySkipped,_changes;
     private readonly List<Task> _decoderTasks=new();
 
@@ -37,7 +46,7 @@ public sealed partial class MainWindow
             Configuration.AsSpan().SequenceEqual(sample.CodecConfiguration);
     }
 
-    private async Task StartReceiver(LanInterface network)
+    private async Task StartReceiver(LanInterface network, bool hideWhenReady = false)
     {
         if(_liveStop is not null)return;
         _liveStop=new CancellationTokenSource();
@@ -48,9 +57,22 @@ public sealed partial class MainWindow
         SetWaitingStatus(false,true);
         try
         {
-            await Task.Run(()=>LiveReceiver.Run(network,_receiver,OfferFrame,token,ApproveConnectionAsync,
+            await Task.Run(()=>LiveReceiver.Run(network,_receiver,OfferFrame,token,
+                (address, fingerprint, ct) => ApproveConnectionAsync(network, address, fingerprint, ct),
                 OnPeerDisconnected,session=>Volatile.Write(ref _sessionStop,session),_audioOptions,
-                ()=>DispatcherQueue.TryEnqueue(()=>SetWaitingStatus(true,true))));
+                () => DispatcherQueue.TryEnqueue(() =>
+                {
+                    if (token.IsCancellationRequested) return;
+                    SetWaitingStatus(true, true);
+                    if (!ConnectionPolicy.Update(PolicyPath, p => p with { LastScope = network.CanRemember ? network.Scope : null }))
+                    {
+                        FooterText.Text = "LANの選択を保存できませんでした";
+                    }
+                    else if (hideWhenReady && Volatile.Read(ref _sessionStop) is null && !_closingReceiver)
+                    {
+                        _tray.Hide();
+                    }
+                })));
         }
         catch(Exception ex) when(ex is not OperationCanceledException)
         {
@@ -186,7 +208,7 @@ public sealed partial class MainWindow
                     AudioButton.IsEnabled=true;
                     UpdateAudioButton();
                     DisconnectButton.Content="切断";
-                    TitleStatusText.Text="接続中";
+                    UpdatePeerTitle(ConnectionPolicy.Read(PolicyPath));
                     if(TitleStatus.Children[0] is Microsoft.UI.Xaml.Shapes.Ellipse dot)
                         dot.Fill=new SolidColorBrush(Microsoft.UI.Colors.SeaGreen);
                 }
@@ -230,9 +252,16 @@ public sealed partial class MainWindow
         ClosePlayback();
         DispatcherQueue.TryEnqueue(()=>
         {
+            bool approved = _peerIdentity.HasValue;
+            _peerIdentity = null;
             if(Volatile.Read(ref _playback) is not null)return;
             if(_liveViewing)EndLiveView();
-            if(_liveStop?.IsCancellationRequested==false) SetWaitingStatus(true,true);
+            if (_liveStop?.IsCancellationRequested == false)
+            {
+                SetWaitingStatus(true, true);
+                if (approved && !_closingReceiver && Volatile.Read(ref _sessionStop) is null &&
+                    ConnectionPolicy.Read(PolicyPath).TrayAfterDisconnect) _tray.Hide();
+            }
         });
     }
 

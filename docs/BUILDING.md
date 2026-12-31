@@ -1,12 +1,12 @@
 # Building Mirror
 
-Mirror supports a source build on Windows x64. The .NET SDK is pinned in global.json; the app targets .NET 10 and references Windows App SDK 2.4.0. Use PowerShell 7.
+Mirror supports a source build on Windows x64. The .NET SDK is pinned in global.json; the app targets .NET 10 and references Windows App SDK 2.4.0. Use PowerShell 7 and Python 3.10+ (python on PATH) to generate the app icon from scripts/mirror_icon.py.
 
 1. Run `scripts/Restore-Dependencies.ps1`. It downloads the exact Zig and FFmpeg release archives, verifies SHA256 against scripts/dependencies.json, and extracts to ignored artifacts/.
 2. Run `Build-Mirror.ps1 -RebuildNative -RunTests -OnlineRestore`. It builds the native RTSP, compatibility, and audio bridge libraries, restores official NuGet dependencies, builds and runs regressions, and creates artifacts/normal/Mirror.Desktop.exe.
 3. Run `Start-Mirror.cmd`.
 
-A fresh clone does not contain DLLs, downloaded archives, test recordings, or developer logs. No administrator installation or registry/firewall change is performed. The Windows App SDK is obtained from official NuGet, not redistributed in this repository.
+A fresh clone does not contain DLLs, downloaded archives, test recordings, or developer logs. Building requires no administrator installation or firewall change. Tests use a temporary per-user registry key. Only the optional login startup setting changes the current user’s Run entry. The Windows App SDK is obtained from official NuGet, not redistributed in this repository.
 
 For repeat builds with verified dependencies already present, use `Build-Mirror.ps1 -RunTests`; offline package restore uses local caches and cannot claim a live advisory scan. Open Mirror.sln in your IDE after native dependencies are built.
 

@@ -17,13 +17,44 @@ public sealed partial class MainWindow
     {
         _receiverReady=ready;
         if(_preview)return;
-        WaitingHeading.Text="接続待機中";
-        WaitStatus.Text=ready?"受信準備完了":running?"受信準備中":_receiverError?"受信エンジン起動失敗":"受信停止中";
+        var text = DisplayText.Waiting(ready, running, _receiverError, _receiver);
+        WaitingHeading.Text = text.Heading;
+        WaitStatus.Text = text.Status;
+        StepOne.Text = text.First;
+        StepTwo.Text = text.Second;
         WaitIndicator.Fill=new SolidColorBrush(ready?Colors.SeaGreen:Windows.UI.Color.FromArgb(255,209,142,25));
         FooterText.Text=ready?"LAN受信待機":running?"受信準備中":"受信停止";
         ReceiverToggle.Content=running?"受信停止":"受信開始";
         ReceiverToggle.IsEnabled=true;
         ReceiverToggle.Visibility=Visibility.Visible;
+    }
+
+    private void StartOnLoad(object sender, RoutedEventArgs e)
+    {
+        Root.Loaded -= StartOnLoad;
+        if (_preview || _closingReceiver || _liveStop is not null || _selectingNetwork) return;
+        var policy = ConnectionPolicy.Read(PolicyPath);
+        ConfigureTray(policy);
+        if (Environment.GetCommandLineArgs().Contains("--no-auto-start")) return;
+        if (!policy.AutoStart)
+        {
+            if (policy.StartInTray) _tray.Hide();
+            return;
+        }
+        try
+        {
+            var network = policy.StartupNetwork(LanInterface.Available());
+            if (network is not null)
+            {
+                _receiverTask = StartReceiver(network, policy.StartInTray);
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Startup LAN unavailable: " + ex.GetType().Name);
+        }
+        WaitStatus.Text = "前回のLANを確認できません";
     }
 
     private async void ToggleReceiver(object sender,RoutedEventArgs e)
@@ -41,18 +72,37 @@ public sealed partial class MainWindow
             var networks=LanInterface.Available();
             if(networks.Count==0)
             {
-                await new ContentDialog{XamlRoot=Root.XamlRoot,RequestedTheme=Root.ActualTheme,Title="ネットワーク未接続",Content="利用できるプライベートIPv4のLANが見つかりません。",CloseButtonText="閉じる"}.ShowAsync();
+                await new ContentDialog{XamlRoot=Root.XamlRoot,RequestedTheme=Root.ActualTheme,Title="受信できるLANがありません",Content="プライベート IPv4 アドレスを使う LAN に接続してください。Windows のネットワーク設定はパブリックでも利用できます。",CloseButtonText="閉じる"}.ShowAsync();
                 return;
             }
-            var select=new ComboBox{Header="受信するネットワーク",ItemsSource=networks.Select(n=>n.DisplayName).ToArray(),SelectedIndex=networks.Count==1?0:-1,HorizontalAlignment=HorizontalAlignment.Stretch};
-            var panel=new StackPanel{Spacing=12};
-            panel.Children.Add(select);
-            panel.Children.Add(new TextBlock{Text="信頼できるLANを選択してください。同じサブネット内の端末から接続でき、接続ごとにこのPCで許可が必要です。",TextWrapping=TextWrapping.Wrap});
-            var dialog=new ContentDialog{XamlRoot=Root.XamlRoot,RequestedTheme=Root.ActualTheme,Title="画面ミラーリングの受信",Content=panel,PrimaryButtonText="受信開始",CloseButtonText="キャンセル",DefaultButton=ContentDialogButton.Close,IsPrimaryButtonEnabled=select.SelectedIndex>=0};
-            select.SelectionChanged+=(_,_)=>dialog.IsPrimaryButtonEnabled=select.SelectedIndex>=0;
-            if(await dialog.ShowAsync()!=ContentDialogResult.Primary || select.SelectedIndex<0)return;
+            var policy = ConnectionPolicy.Read(PolicyPath);
+            var network = policy.Select(networks);
+            if (network is null)
+            {
+                var select = new ComboBox
+                {
+                    Header = "受信するネットワーク", ItemsSource = networks.Select(n => n.DisplayName).ToArray(),
+                    SelectedIndex = networks.Count == 1 ? 0 : -1, HorizontalAlignment = HorizontalAlignment.Stretch
+                };
+                var panel = new StackPanel { Spacing = 12 };
+                panel.Children.Add(select);
+                panel.Children.Add(new TextBlock
+                {
+                    Text = "信頼できるLANを選択してください。このLANで登録した端末は自動承認の対象になります。",
+                    TextWrapping = TextWrapping.Wrap
+                });
+                var dialog = new ContentDialog
+                {
+                    XamlRoot = Root.XamlRoot, RequestedTheme = Root.ActualTheme, Title = "画面ミラーリングの受信",
+                    Content = panel, PrimaryButtonText = "受信開始", CloseButtonText = "キャンセル",
+                    DefaultButton = ContentDialogButton.Close, IsPrimaryButtonEnabled = select.SelectedIndex >= 0
+                };
+                select.SelectionChanged += (_, _) => dialog.IsPrimaryButtonEnabled = select.SelectedIndex >= 0;
+                if (await dialog.ShowAsync() != ContentDialogResult.Primary || select.SelectedIndex < 0) return;
+                network = networks[select.SelectedIndex];
+            }
             _receiverError=false;
-            _receiverTask=StartReceiver(networks[select.SelectedIndex]);
+            _receiverTask=StartReceiver(network);
         }
         catch(Exception ex)
         {
@@ -64,7 +114,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>署名検証済みの接続要求について、メディア受信前に利用者の明示許可を得る。</summary>
-    private async Task<bool> ApproveConnectionAsync(IPAddress address,CancellationToken token)
+    private async Task<bool> ApproveConnectionAsync(LanInterface network, IPAddress address, string fingerprint, CancellationToken token)
     {
         var completion=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -80,14 +130,71 @@ public sealed partial class MainWindow
             if(deadline.IsCancellationRequested){completion.TrySetResult(false);return;}
             try
             {
+                if (!network.IsCurrent())
+                {
+                    _liveStop?.Cancel();
+                    completion.TrySetResult(false);
+                    return;
+                }
+                var policy = ConnectionPolicy.Read(PolicyPath);
+                _tray.Restore();
+                if (policy.Approves(network.Scope, fingerprint))
+                {
+                    if (!deadline.IsCancellationRequested) _peerIdentity = (network.Scope, fingerprint);
+                    completion.TrySetResult(!deadline.IsCancellationRequested);
+                    return;
+                }
+                var panel = new StackPanel { Spacing = 10 };
+                panel.Children.Add(new TextBlock
+                {
+                    Text = $"接続元：{address}  端末ID：{fingerprint[..10]}\nこの端末から画面と音声を受信しますか？",
+                    TextWrapping = TextWrapping.Wrap
+                });
+                var trust = new CheckBox { Content = "このLANで次回から自動承認", IsChecked = false };
+                var alias = new TextBox
+                {
+                    Header = "端末の表示名（任意）", PlaceholderText = "例：自分のiPhone",
+                    MaxLength = TrustedDevice.MaxAlias, Visibility = Visibility.Collapsed
+                };
+                if (!network.CanRemember)
+                {
+                    panel.Children.Add(new TextBlock
+                    {
+                        Text = "LANを識別できないため、接続ごとに確認します。",
+                        TextWrapping = TextWrapping.Wrap
+                    });
+                }
+                else if (policy.Devices.Length == 0 || (policy.AutoApprove && policy.Devices.Length < ConnectionPolicy.Limit &&
+                    !policy.Registered(network.Scope, fingerprint)))
+                {
+                    panel.Children.Add(trust);
+                    panel.Children.Add(alias);
+                }
                 activeDialog=new ContentDialog
                 {
                     XamlRoot=Root.XamlRoot,RequestedTheme=Root.ActualTheme,Title="ミラーリング接続要求",
-                    Content=new TextBlock{Text=$"接続元: {address}\nこの端末から画面と音声を受信しますか？",TextWrapping=TextWrapping.Wrap},
+                    Content = panel,
                     PrimaryButtonText="今回のみ許可",CloseButtonText="拒否",DefaultButton=ContentDialogButton.Close
                 };
-                var result=await activeDialog.ShowAsync();
-                completion.TrySetResult(!deadline.IsCancellationRequested && result==ContentDialogResult.Primary);
+                trust.Checked += (_, _) =>
+                {
+                    activeDialog.PrimaryButtonText = "登録して許可";
+                    alias.Visibility = Visibility.Visible;
+                };
+                trust.Unchecked += (_, _) =>
+                {
+                    activeDialog.PrimaryButtonText = "今回のみ許可";
+                    alias.Visibility = Visibility.Collapsed;
+                };
+                var result = await activeDialog.ShowAsync();
+                bool allow = result == ContentDialogResult.Primary && !deadline.IsCancellationRequested && network.IsCurrent();
+                if (allow && trust.IsChecked == true && !deadline.IsCancellationRequested &&
+                    !ConnectionPolicy.Update(PolicyPath, p => p.Register(network.Scope, fingerprint, alias.Text)))
+                {
+                    FooterText.Text = "登録に失敗したため今回のみ許可しました";
+                }
+                if (allow && !deadline.IsCancellationRequested) _peerIdentity = (network.Scope, fingerprint);
+                completion.TrySetResult(allow && !deadline.IsCancellationRequested);
             }
             catch(Exception ex)
             {

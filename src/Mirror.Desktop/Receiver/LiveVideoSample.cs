@@ -42,11 +42,7 @@ public static class VideoClock
 
 internal sealed class StreamCipher : IDisposable
 {
-    private readonly Aes _aes=Aes.Create();
-    private readonly ICryptoTransform _encrypt;
-    private readonly byte[] _counter;
-    private readonly byte[] _keystream=new byte[16];
-    private int _position=16;
+    private readonly AesCtr _ctr;
 
     public StreamCipher(byte[] sessionKey,ulong streamId)
     {
@@ -54,39 +50,31 @@ internal sealed class StreamCipher : IDisposable
         {
             byte[] prefix=Encoding.ASCII.GetBytes(label+streamId.ToString(System.Globalization.CultureInfo.InvariantCulture));
             byte[] input=[..prefix,..sessionKey];
-            try { return SHA512.HashData(input)[..16]; }
-            finally { CryptographicOperations.ZeroMemory(input); }
-        }
-        byte[] key=Derive("AirPlayStreamKey");
-        _counter=Derive("AirPlayStreamIV");
-        _aes.Mode=CipherMode.ECB;
-        _aes.Padding=PaddingMode.None;
-        _aes.Key=key;
-        CryptographicOperations.ZeroMemory(key);
-        _encrypt=_aes.CreateEncryptor();
-    }
-
-    public void Transform(Span<byte> data)
-    {
-        for (int i=0;i<data.Length;i++)
-        {
-            if (_position==16)
+            Span<byte> digest = stackalloc byte[64];
+            try
             {
-                _encrypt.TransformBlock(_counter,0,16,_keystream,0);
-                for(int j=15;j>=0;j--) if(++_counter[j]!=0)break;
-                _position=0;
+                SHA512.HashData(input, digest);
+                return digest[..16].ToArray();
             }
-            data[i]^=_keystream[_position++];
+            finally
+            {
+                CryptographicOperations.ZeroMemory(input);
+                CryptographicOperations.ZeroMemory(digest);
+            }
+        }
+
+        byte[] key = Derive("AirPlayStreamKey");
+        byte[] iv = Derive("AirPlayStreamIV");
+        try { _ctr = new AesCtr(key, iv); }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(key);
+            CryptographicOperations.ZeroMemory(iv);
         }
     }
 
-    public void Dispose()
-    {
-        _encrypt.Dispose();
-        _aes.Dispose();
-        CryptographicOperations.ZeroMemory(_counter);
-        CryptographicOperations.ZeroMemory(_keystream);
-    }
+    public void Transform(Span<byte> data) => _ctr.Transform(data);
+    public void Dispose() => _ctr.Dispose();
 }
 
 internal static class AvcSamples

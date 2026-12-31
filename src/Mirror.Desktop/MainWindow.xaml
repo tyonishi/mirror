@@ -11,13 +11,15 @@
   <Grid x:Name="TitleBarGrid" Background="{ThemeResource LayerFillColorDefaultBrush}">
    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition x:Name="CaptionSpace" Width="138"/></Grid.ColumnDefinitions>
    <StackPanel Orientation="Horizontal" Spacing="9" Margin="16,0,0,0" VerticalAlignment="Center">
-     <FontIcon Glyph="&#xE7F4;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontSize="24"/>
+     <Image x:Name="TitleIcon" Width="26" Height="26" />
      <TextBlock Text="Mirror" FontSize="20" VerticalAlignment="Center"/>
    </StackPanel>
    <Grid x:Name="DragRegion" Grid.Column="1" Background="Transparent">
-     <StackPanel x:Name="TitleStatus" Orientation="Horizontal" Spacing="8" Margin="14,0" VerticalAlignment="Center" Visibility="Collapsed">
-       <Ellipse Width="9" Height="9" Fill="#D18E19"/><TextBlock x:Name="TitleStatusText" Text="プレビュー" FontSize="16"/>
-     </StackPanel>
+     <Grid x:Name="TitleStatus" ColumnSpacing="8" Margin="14,0" VerticalAlignment="Center" Visibility="Collapsed">
+       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+       <Ellipse Width="9" Height="9" Fill="#D18E19"/>
+       <TextBlock Grid.Column="1" x:Name="TitleStatusText" Text="プレビュー" FontSize="16" TextTrimming="CharacterEllipsis"/>
+     </Grid>
    </Grid>
    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="0,0,8,0">
      <StackPanel x:Name="ViewerControls" Orientation="Horizontal" Spacing="2" Visibility="Collapsed">
@@ -41,20 +43,20 @@
         <Path Data="M 55,57 Q 65,69 55,81 M 62,49 Q 79,69 62,89" StrokeThickness="3.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="{ThemeResource TextFillColorSecondaryBrush}"/>
       </Canvas>
     </Viewbox>
-    <TextBlock x:Name="WaitingHeading" Text="接続待機中" FontSize="36" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+    <TextBlock x:Name="WaitingHeading" Text="受信停止中" FontSize="36" FontWeight="SemiBold" HorizontalAlignment="Center"/>
     <TextBlock x:Name="ReceiverName" Text="受信名: Mirror" FontSize="18" Margin="0,10,0,0" HorizontalAlignment="Center" TextWrapping="Wrap"/>
     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,12,0,0">
      <Ellipse x:Name="WaitIndicator" Width="10" Height="10" Fill="#D18E19" VerticalAlignment="Center"/>
-     <TextBlock x:Name="WaitStatus" Text="受信エンジン準備中" FontSize="18"/>
+     <TextBlock x:Name="WaitStatus" Text="接続を受け付けていません" FontSize="18"/>
     </StackPanel>
     <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" Margin="0,22,0,16"/>
     <Grid ColumnSpacing="12" Margin="0,0,0,18"><Grid.ColumnDefinitions><ColumnDefinition Width="32"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
       <Border CornerRadius="16" Width="32" Height="32" Background="{ThemeResource ControlAltFillColorSecondaryBrush}" VerticalAlignment="Top"><TextBlock Text="1" VerticalAlignment="Center" HorizontalAlignment="Center"/></Border>
-      <TextBlock Grid.Column="1" Text="iPhoneのコントロールセンターを開く" TextWrapping="Wrap" FontSize="18" VerticalAlignment="Center"/>
+      <TextBlock x:Name="StepOne" Grid.Column="1" TextWrapping="Wrap" FontSize="18" VerticalAlignment="Center"/>
     </Grid>
     <Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition Width="32"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
       <Border CornerRadius="16" Width="32" Height="32" Background="{ThemeResource ControlAltFillColorSecondaryBrush}" VerticalAlignment="Top"><TextBlock Text="2" VerticalAlignment="Center" HorizontalAlignment="Center"/></Border>
-      <TextBlock x:Name="StepTwo" Grid.Column="1" Text="画面ミラーリングで受信名を選択" TextWrapping="Wrap" FontSize="18" VerticalAlignment="Center"/>
+      <TextBlock x:Name="StepTwo" Grid.Column="1" TextWrapping="Wrap" FontSize="18" VerticalAlignment="Center"/>
     </Grid>
     <InfoBar x:Name="DevelopmentNotice" IsOpen="False" IsClosable="False" Severity="Informational" Title="開発版" Message="現在はUIの検証段階です。AirPlay実機受信は未接続です。" Margin="0,22,0,0"/>
    </StackPanel>
